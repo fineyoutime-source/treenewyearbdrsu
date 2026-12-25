@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://www.gstatic.com">
+<link rel="preconnect" href="https://bdrsu-tree-default-rtdb.europe-west1.firebasedatabase.app">
 <title>🎄 Общая Ёлка БДРСУ 2027 🎄</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -606,7 +608,7 @@
 <div class="main-content">
   <div class="tree-section">
     <div class="tree-wrapper" id="tree-wrapper">
-      <img src="tree.png" alt="Ёлка" class="tree-image" id="tree-image">
+      <img src="tree.webp" alt="Ёлка" class="tree-image" id="tree-image">
       <div class="tree-glow"></div>
       <div id="ornaments-layer" style="position:absolute; inset:0; pointer-events:none;"></div>
     </div>
@@ -687,9 +689,6 @@
   </div>
 </div>
 
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
-
 <script>
 const firebaseConfig = {
   apiKey: "AIzaSyDJiy8kz7FVf64LBnFriZTP5jZ5AWu8iJg",
@@ -701,24 +700,59 @@ const firebaseConfig = {
   appId: "1:460240070425:web:0948f2d2e290263c2ac788"
 };
 
-firebase.initializeApp(firebaseConfig);
-const database = firebase.database();
-const ornamentsRef = database.ref('ornaments');
-const wishesRef = database.ref('wishes');
+let database = null;
+let ornamentsRef = null;
+let wishesRef = null;
 
 const MAX_WISHES = 250;
 
-database.ref('.info/connected').on('value', (snap) => {
-  const status = document.getElementById('status');
-  const statusText = document.getElementById('status-text');
-  if (snap.val() === true) {
-    status.className = 'status-bar status-online';
-    statusText.textContent = 'Онлайн — все видят общую ёлку';
-  } else {
-    status.className = 'status-bar status-offline';
-    statusText.textContent = 'Офлайн — переподключение...';
-  }
-});
+function loadFirebase(timeout = 8000) {
+  return new Promise((resolve, reject) => {
+    const fail = () => reject(new Error('firebase недоступен'));
+    const timer = setTimeout(fail, timeout);
+
+    const app = document.createElement('script');
+    app.src = 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js';
+    app.onload = () => {
+      const db = document.createElement('script');
+      db.src = 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js';
+      db.onload = () => { clearTimeout(timer); resolve(); };
+      db.onerror = fail;
+      document.head.appendChild(db);
+    };
+    app.onerror = fail;
+    document.head.appendChild(app);
+  });
+}
+
+function initFirebase() {
+  firebase.initializeApp(firebaseConfig);
+  database = firebase.database();
+  ornamentsRef = database.ref('ornaments');
+  wishesRef = database.ref('wishes');
+
+  database.ref('.info/connected').on('value', (snap) => {
+    const status = document.getElementById('status');
+    const statusText = document.getElementById('status-text');
+    if (snap.val() === true) {
+      status.className = 'status-bar status-online';
+      statusText.textContent = 'Онлайн — все видят общую ёлку';
+    } else {
+      status.className = 'status-bar status-offline';
+      statusText.textContent = 'Офлайн — переподключение...';
+    }
+  });
+
+  listenToData();
+}
+
+loadFirebase()
+  .then(initFirebase)
+  .catch(() => {
+    document.getElementById('status').className = 'status-bar status-offline';
+    document.getElementById('status-text').textContent =
+      'Нет связи с сервером — пожелания и вешание игрушек временно недоступны';
+  });
 
 let currentUser = localStorage.getItem('bdrsu_user') || null;
 let hasVisited = localStorage.getItem('bdrsu_visited') === 'true';
@@ -734,53 +768,50 @@ let lastClickTime = 0;
 let comboCount = 0;
 
 const ornamentImages = [
-  { src: 'ornaments/1.png',   name: 'Асфальтоукладчик', fallback: '🚜' },
-  { src: 'ornaments/2.png',   name: 'Каток', fallback: '🛞' },
-  { src: 'ornaments/3.png',   name: 'Экскаватор', fallback: '🏗️' },
-  { src: 'ornaments/4.png',   name: 'Погрузчик', fallback: '🚜' },
-  { src: 'ornaments/5.png',   name: 'Грейдер', fallback: '🚜' },
-  { src: 'ornaments/6.png',   name: 'Самосвал', fallback: '🚛' },
-  { src: 'ornaments/7.png',   name: 'Фотоаппарат', fallback: '📷' },
-  { src: 'ornaments/8.png',   name: 'Рация', fallback: '📻' },
-  { src: 'ornaments/9.png',   name: 'Подзорная труба', fallback: '🔭' },
-  { src: 'ornaments/10.png',  name: 'Компас', fallback: '🧭' },
-  { src: 'ornaments/11.png',  name: 'Бинокль', fallback: '👁️' },
-  { src: 'ornaments/12.png',  name: 'Карманные часы', fallback: '⌚' },
-  { src: 'ornaments/13.png',  name: 'Тостер', fallback: '🍞' },
-  { src: 'ornaments/14.png',  name: 'Блендер', fallback: '🥤' },
-  { src: 'ornaments/15.png',  name: 'Чайник', fallback: '🫖' },
-  { src: 'ornaments/16.png',  name: 'Бульдозер', fallback: '🚜' },
-  { src: 'ornaments/17.png',  name: 'Экскаватор (кр.)', fallback: '🏗️' },
-  { src: 'ornaments/18.png',  name: 'Каток (оранж.)', fallback: '🛞' },
-  { src: 'ornaments/19.png',  name: 'Самосвал (син.)', fallback: '🚛' },
-  { src: 'ornaments/20.png',  name: 'Башенный кран', fallback: '🏗️' },
-  { src: 'ornaments/21.png',  name: 'Бетономешалка', fallback: '🚛' },
-  { src: 'ornaments/22.png',  name: 'Мост', fallback: '🌉' },
-  { src: 'ornaments/23.png',  name: 'Дорога', fallback: '🛣️' },
-  { src: 'ornaments/24.png',  name: 'Конусы', fallback: '🔶' },
-  { src: 'ornaments/25.png',  name: 'Нивелир (жёлт.)', fallback: '📐' },
-  { src: 'ornaments/26.png',  name: 'Знак "Стрелка"', fallback: '⬇️' },
-  { src: 'ornaments/27.png',  name: 'Нивелир (тренога)', fallback: '📐' },
-  { src: 'ornaments/28.png',  name: 'Тахеометр', fallback: '📷' },
-  { src: 'ornaments/29.png',  name: 'Рейка', fallback: '📏' },
-  { src: 'ornaments/30.png',  name: 'Знак STOP', fallback: '🛑' },
-  { src: 'ornaments/toy%201.png', name: 'Кран', fallback: '🏗️' },
-  { src: 'ornaments/toy%202.png', name: 'Медведь', fallback: '🐻' },
-  { src: 'ornaments/toy%203.png', name: 'Лопата', fallback: '🪣' }
+  { src: 'ornaments/1.webp', name: 'Асфальтоукладчик', fallback: '🚜' },
+  { src: 'ornaments/2.webp', name: 'Каток', fallback: '🛞' },
+  { src: 'ornaments/3.webp', name: 'Экскаватор', fallback: '🏗️' },
+  { src: 'ornaments/4.webp', name: 'Погрузчик', fallback: '🚜' },
+  { src: 'ornaments/5.webp', name: 'Грейдер', fallback: '🚜' },
+  { src: 'ornaments/6.webp', name: 'Самосвал', fallback: '🚛' },
+  { src: 'ornaments/7.webp', name: 'Фотоаппарат', fallback: '📷' },
+  { src: 'ornaments/8.webp', name: 'Рация', fallback: '📻' },
+  { src: 'ornaments/9.webp', name: 'Подзорная труба', fallback: '🔭' },
+  { src: 'ornaments/10.webp', name: 'Компас', fallback: '🧭' },
+  { src: 'ornaments/11.webp', name: 'Бинокль', fallback: '👁️' },
+  { src: 'ornaments/12.webp', name: 'Карманные часы', fallback: '⌚' },
+  { src: 'ornaments/13.webp', name: 'Тостер', fallback: '🍞' },
+  { src: 'ornaments/14.webp', name: 'Блендер', fallback: '🥤' },
+  { src: 'ornaments/15.webp', name: 'Чайник', fallback: '🫖' },
+  { src: 'ornaments/16.webp', name: 'Бульдозер', fallback: '🚜' },
+  { src: 'ornaments/17.webp', name: 'Экскаватор (кр.)', fallback: '🏗️' },
+  { src: 'ornaments/18.webp', name: 'Каток (оранж.)', fallback: '🛞' },
+  { src: 'ornaments/19.webp', name: 'Самосвал (син.)', fallback: '🚛' },
+  { src: 'ornaments/20.webp', name: 'Башенный кран', fallback: '🏗️' },
+  { src: 'ornaments/21.webp', name: 'Бетономешалка', fallback: '🚛' },
+  { src: 'ornaments/22.webp', name: 'Мост', fallback: '🌉' },
+  { src: 'ornaments/23.webp', name: 'Дорога', fallback: '🛣️' },
+  { src: 'ornaments/24.webp', name: 'Конусы', fallback: '🔶' },
+  { src: 'ornaments/25.webp', name: 'Нивелир (жёлт.)', fallback: '📐' },
+  { src: 'ornaments/26.webp', name: 'Знак "Стрелка"', fallback: '⬇️' },
+  { src: 'ornaments/27.webp', name: 'Нивелир (тренога)', fallback: '📐' },
+  { src: 'ornaments/28.webp', name: 'Тахеометр', fallback: '📷' },
+  { src: 'ornaments/29.webp', name: 'Рейка', fallback: '📏' },
+  { src: 'ornaments/30.webp', name: 'Знак STOP', fallback: '🛑' },
+  { src: 'ornaments/toy2.webp', name: 'Медведь', fallback: '🐻' },
+  { src: 'ornaments/toy3.webp', name: 'Лопата', fallback: '🪣' }
 ];
 
 document.getElementById('clicker-score').textContent = clickerScore;
 document.getElementById('clicker-score-display').textContent = clickerScore;
 document.getElementById('clicker-max-combo').textContent = 'x' + maxCombo;
 
-window.addEventListener('load', () => {
+document.addEventListener('DOMContentLoaded', () => {
   initStars();
   initSnow();
   initPalette();
   loadUser();
-  listenToData();
-  removeWhiteBackground();
-  
+
   if (!hasVisited || !currentUser) {
     setTimeout(() => showFirstModal(), 1000);
   } else if (!hasOrnament) {
@@ -788,31 +819,6 @@ window.addEventListener('load', () => {
   }
 });
 
-function removeWhiteBackground() {
-  const img = document.getElementById('tree-image');
-  img.onload = () => {
-    try {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const px = data.data;
-      for (let i = 0; i < px.length; i += 4) {
-        const r = px[i], g = px[i + 1], b = px[i + 2];
-        if (r > 238 && g > 238 && b > 238) {
-          px[i + 3] = 0;
-        } else if (r > 215 && g > 215 && b > 215 && Math.abs(r - g) < 15 && Math.abs(g - b) < 15) {
-          const brightness = (r + g + b) / 3;
-          px[i + 3] = Math.max(0, Math.min(255, Math.round((255 - brightness) * 4)));
-        }
-      }
-      ctx.putImageData(data, 0, 0);
-      img.src = canvas.toDataURL('image/png');
-    } catch (e) {}
-  };
-}
 
 document.getElementById('tree-image').addEventListener('click', (e) => {
   if (hangMode) return;
@@ -945,7 +951,7 @@ function initPalette() {
     btn.title = orn.name;
     btn.innerHTML = `
       <div class="ornament-img-wrap">
-        <img src="${orn.src}" alt="${orn.name}" onerror="this.style.display='none'; this.parentElement.innerHTML='<div style=\\'font-size:2rem\\'>${orn.fallback}</div>';">
+        <img src="${orn.src}" alt="${orn.name}" loading="lazy" decoding="async" onerror="this.style.display='none'; this.parentElement.innerHTML='<div style=\\'font-size:2rem\\'>${orn.fallback}</div>';">
       </div>
       <div class="ornament-name">${orn.name}</div>
     `;
@@ -992,6 +998,10 @@ function saveFirstEntry() {
   localStorage.setItem('bdrsu_visited', 'true');
   hasVisited = true;
   
+  if (!database) {
+    showToast('⚠️ Сервер недоступен — пожелание не сохранено, попробуй позже');
+    return;
+  }
   wishesRef.push({ text: wish, user: name, timestamp: Date.now() });
   
   document.getElementById('first-modal').classList.remove('active');
@@ -1014,6 +1024,10 @@ function enableHangMode() {
 
 document.getElementById('tree-wrapper').addEventListener('click', (e) => {
   if (!hangMode || hasOrnament) return;
+  if (!database) {
+    showToast('⚠️ Нет связи — игрушку нельзя повесить прямо сейчас');
+    return;
+  }
   
   const rect = e.currentTarget.getBoundingClientRect();
   const x = ((e.clientX - rect.left) / rect.width) * 100;
@@ -1106,7 +1120,7 @@ function renderOrnaments() {
     
     if (orn.img) {
       const img = document.createElement('img');
-      img.src = orn.img;
+      img.src = orn.img.replace(/\.png$/, '.webp');
       img.alt = orn.name || 'Игрушка';
       img.onerror = function() {
         this.style.display = 'none';
